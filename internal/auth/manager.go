@@ -12,9 +12,10 @@ import (
 // DefaultAuthManager implements the AuthManager interface, providing thread-safe
 // in-memory authorization lifecycle management and constant-time OTP verification.
 type DefaultAuthManager struct {
+	policy  *Policy
+	pending map[string]*PendingAuth
+
 	mu         sync.RWMutex
-	policy     *Policy
-	pending    map[string]*PendingAuth
 	defaultTTL time.Duration
 }
 

@@ -15,17 +15,19 @@ import (
 // Bridge exposes Caduceus peer capabilities and task tools as a Model Context
 // Protocol (MCP) server over standard I/O (stdin/stdout).
 type Bridge struct {
-	session  *Session
-	dialer   *Dialer
-	stdoutMu sync.Mutex
-	dialMu   sync.Mutex
+	session      *Session
+	dialer       *Dialer
+	stdoutWriter *bufio.Writer
+	stdoutMu     sync.Mutex
+	dialMu       sync.Mutex
 }
 
 // NewBridge creates a new MCP Bridge backed by session and dialer.
 func NewBridge(s *Session, d *Dialer) *Bridge {
 	return &Bridge{
-		session: s,
-		dialer:  d,
+		session:      s,
+		dialer:       d,
+		stdoutWriter: bufio.NewWriter(os.Stdout),
 	}
 }
 
@@ -50,13 +52,18 @@ func (b *Bridge) writeResponse(resp any) error {
 	if err != nil {
 		return fmt.Errorf("marshalling json: %w", ErrMarshalling)
 	}
-
-	frame := append(marshResp, '\n')
 	b.stdoutMu.Lock()
-	os.Stdout.Write(frame)
-	b.stdoutMu.Unlock()
+	defer b.stdoutMu.Unlock()
 
-	return nil
+	if _, err := b.stdoutWriter.Write(marshResp); err != nil {
+		return err
+	}
+
+	if err := b.stdoutWriter.WriteByte('\n'); err != nil {
+		return err
+	}
+
+	return b.stdoutWriter.Flush()
 }
 
 // PropertyDefinition defines a property in an MCP tool input schema.

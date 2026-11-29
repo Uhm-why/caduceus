@@ -14,7 +14,7 @@ func CollapseRepeatedLines(input string) string {
 
 	lines := strings.Split(input, "\n")
 
-	var result []string
+	result := make([]string, 0, len(lines))
 	currentLine := lines[0]
 	count := 1
 

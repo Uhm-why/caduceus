@@ -25,6 +25,8 @@ type Maildir struct {
 	quarantineDir string
 	mu            sync.Mutex
 	counter       atomic.Uint64
+
+	pid int
 }
 
 // New initializes a Maildir directory structure at path with tmp, new, and cur
@@ -72,6 +74,7 @@ func New(path string) (*Maildir, error) {
 		quarantineDir: quarantineDir,
 		mu:            sync.Mutex{},
 		counter:       atomic.Uint64{},
+		pid:           os.Getpid(),
 	}, nil
 }
 
@@ -79,7 +82,7 @@ func New(path string) (*Maildir, error) {
 // the current process ID, and a monotonic atomic sequence number.
 func (md *Maildir) generateFilename() string {
 	seq := md.counter.Add(1)
-	return fmt.Sprintf("%d_%d_%d.json", time.Now().UTC().UnixNano(), os.Getpid(), seq)
+	return fmt.Sprintf("%d_%d_%d.json", time.Now().UTC().UnixNano(), md.pid, seq)
 }
 
 // Enqueue serializes msg to JSON, writes it into tmp/ with fsync durability,
