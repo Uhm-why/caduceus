@@ -2,7 +2,7 @@
 
 all: fmt-check vet test build
 build:
-	CGO_ENABLED=0 go build -o bin/caduceus ./cmd/caduceus
+	CGO_ENABLED=0 go build -ldflags="-s -w" -trimpath -o bin/caduceus ./cmd/caduceus
 test:
 	go test -v -race -count=1 ./...
 vet:
