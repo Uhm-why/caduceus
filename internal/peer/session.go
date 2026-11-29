@@ -22,24 +22,27 @@ import (
 // Session manages the state machine, heartbeat monitor, wire framing,
 // request-response dispatch, and task lifecycle for a peer connection.
 type Session struct {
-	config     *config.Config
-	state      ServerState
-	stateMu    sync.RWMutex
+	config *config.Config
+
 	conn       *tls.Conn
+	writer     *bufio.Writer
 	ctx        context.Context
 	cancel     context.CancelFunc
-	nextID     atomic.Uint64
-	pendingMu  sync.Mutex
 	pending    map[uint64]chan []byte
-	writeMu    sync.Mutex
 	mailbox    mailbox.Mailbox
 	localCaps  *Capabilities
 	remoteCaps *Capabilities
-	capsMu     sync.RWMutex
 	tasks      TaskManager
 	compactor  *compactor.Compactor
 	auth       auth.AuthManager
 	remoteSAN  string
+
+	stateMu   sync.RWMutex
+	pendingMu sync.Mutex
+	writeMu   sync.Mutex
+	capsMu    sync.RWMutex
+	nextID    atomic.Uint64
+	state     ServerState
 }
 
 // ErrSessionActive indicates that a connection cannot be attached because the session is already active.
@@ -207,6 +210,7 @@ func (s *Session) Attach(parentCtx context.Context, conn *tls.Conn) error {
 	s.state = StateHandshake
 
 	s.conn = conn
+	s.writer = bufio.NewWriter(conn)
 
 	connState := conn.ConnectionState()
 	if len(connState.PeerCertificates) > 0 {
@@ -230,13 +234,19 @@ func (s *Session) Attach(parentCtx context.Context, conn *tls.Conn) error {
 }
 
 func (s *Session) writeFrame(data []byte) error {
-	frame := append(data, '\n')
-
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
 	s.conn.SetWriteDeadline(time.Now().Add(s.config.HandshakeTimeout))
-	_, err := s.conn.Write(frame)
+	_, err := s.writer.Write(data)
+	if err != nil {
+		return err
+	}
+	err = s.writer.WriteByte('\n')
+	if err != nil {
+		return err
+	}
+	err = s.writer.Flush()
 
 	return err
 }
@@ -450,15 +460,14 @@ func (s *Session) readLoop() {
 
 		rawBytes := scanner.Bytes()
 
-		msgBytes := bytes.Clone(rawBytes)
-
 		var envelope struct {
-			ID     uint64          `json:"id"`
 			Method string          `json:"method"`
 			Params json.RawMessage `json:"params,omitempty"`
+
+			ID uint64 `json:"id"`
 		}
 
-		if err := json.Unmarshal(msgBytes, &envelope); err != nil {
+		if err := json.Unmarshal(rawBytes, &envelope); err != nil {
 			continue
 		}
 
@@ -466,7 +475,7 @@ func (s *Session) readLoop() {
 			s.pendingMu.Lock()
 			ch, ok := s.pending[envelope.ID]
 			if ok {
-				ch <- msgBytes
+				ch <- bytes.Clone(rawBytes)
 				(delete(s.pending, envelope.ID))
 			}
 			s.pendingMu.Unlock()
