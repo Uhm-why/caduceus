@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-11-30
+
+### Fixed
+- Improved error messaging in MCP bridge when attempting peer operations without an active connection or `-ip` target.
+- Upgraded all 12 MCP tool definitions with front-loaded action verbs and lifecycle semantics.
+- Lowered minimum Go version in `go.mod` to `1.24.0` for broader container and toolchain compatibility.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
