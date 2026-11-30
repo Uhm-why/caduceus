@@ -1,92 +1,174 @@
-# Caduceus: Agent-to-Agent mTLS 1.3 MCP Server
+# Caduceus: Peer-to-Peer mTLS 1.3 Mesh for Autonomous AI Agents
 
-![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/Uhm-why/caduceus?style=flat-square&logo=go&logoColor=white)
-![GitHub License](https://img.shields.io/github/license/Uhm-why/caduceus)
-![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/Uhm-why/caduceus/ci.yml)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/Uhm-why/caduceus?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg?style=flat-square)](LICENSE)
+[![CI Status](https://img.shields.io/github/actions/workflow/status/Uhm-why/caduceus/ci.yml?branch=main&style=flat-square)](https://github.com/Uhm-why/caduceus/actions)
+[![Static Binary](https://img.shields.io/badge/binary-5.9MB_static-brightgreen.svg?style=flat-square)](#quick-start)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0_external-success.svg?style=flat-square)](go.mod)
+
+**Caduceus** is a lightweight, zero-dependency peer-to-peer networking server for the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/). It enables autonomous AI agents—running in Claude Desktop, Zed, Hermes Agent, or headless scripts—to securely discover, communicate, consult, and delegate tasks to other agents across machines, local networks, or the internet.
+
+Built 100% with the Go standard library, Caduceus compiles into a single 5.9MB static binary with zero external dependencies, zero cloud lock-in, and military-grade mutual TLS 1.3 encryption.
+
 ---
-Caduceus is a bidirectional Agent-to-Agent mTLS 1.3 MCP Server that allows one agent to delegate work to another agent on the same machine, across the local network or even across the internet. Updates are provided via each agent's Maildir inbox.
 
-Once work has been delegated, the agent that requested the work be performed can query the running agent for status updates.
-
-# Core Capabilities
-- Bidirectional mTLS 1.3 Transport (Curve25519 / Ed25519)
-- Cross-Platform Maildir Durability (tmp/, /new, /cur)
-- Native Context Compactor (ANSI stripper, RLE line collapsing, spillover windowing with TTL cleanup)
-- Zero-touch Node Initialization
-- Automated Multi-Node Trust Management (`caduceus trust`)
-- Greylist Execution Security & Policy Enforcement (`caduceus auth`)
-
-# Quick Start
-1. Build the static binary:
-`CGO_ENABLED=0 go build ./cmd/caduceus`
-2. Bootstrap credentials:
-`./caduceus init`
-3. Start Caduceus as a listener or connect to a peer:
-```bash
-#Run as a listener
-./caduceus -listen [IP:Port]
-
-#Connect to peer
-./caduceus -ip [IP:Port]
 ```
-You can run `./caduceus -h` for other configuration options.
-
-The order of precedence for configuration is:
-`CLI Flags > config.json > Hardcoded Defaults (config.json is stored by default at ~/.config/caduceus/config.json with ~/.caduceus/config.json as a fallback)`
-
-# Running in a Container Sandbox
-Caduceus provides a multi-stage `Dockerfile` creating an unprivileged, minimal Alpine-based container sandbox (~15MB total) for running agent nodes in isolated environments:
-
-1. Build the container image:
-```bash
-docker build -t caduceus .
+[Local Machine: Laptop/Desktop]                    [Remote Node: Server/Homelab/Pi]
+ Claude Desktop / Zed / Hermes                       Hermes / Headless Worker / LLM
+          │                                                        ▲
+     (stdio MCP)                                              (stdio MCP)
+          ▼                                                        │
+┌──────────────────────────┐     Mutual TLS 1.3 Mesh      ┌──────────────────────────┐
+│     Caduceus Node A      │ ◄──────────────────────────► │     Caduceus Node B      │
+│  - Ed25519 Root CA       │      AES-128-GCM / ChaCha20  │  - Ed25519 Root CA       │
+│  - Maildir Message Spool │      Direct LAN / VPN / WAN  │  - Maildir Message Spool │
+│  - Context Compactor     │                              │  - Greylist OTP Engine   │
+└──────────────────────────┘                              └──────────────────────────┘
 ```
 
-2. Bootstrap local node credentials in a persistent volume:
+---
+
+## Why Caduceus?
+
+Today's AI coding and task agents are isolated silos trapped on a single machine or within a single chat session. They cannot offload heavy workloads to dedicated hardware, cannot seek second opinions from specialized peer models, and cannot coordinate long-running jobs without fragile third-party cloud services.
+
+Caduceus provides the decentralized nervous system for multi-agent workflows:
+
+- **True Peer-to-Peer Symmetry**: Every node is functionally identical. Nodes can listen (`-listen`) or connect (`-ip`). No central coordinators, accounts, or telemetry.
+- **Zero-Trust Cryptography (mTLS 1.3)**: Nodes communicate over mutual TLS 1.3 with hardware-grade Ed25519 keypairs. Untrusted certificates are rejected at the TLS handshake.
+- **Human-in-the-Loop Defense (Greylist Engine)**: Prevent rogue or prompt-injected agents from performing unauthorized actions. Untrusted tasks trigger out-of-band One-Time Passwords (OTP) on the operator console before execution.
+- **Crash-Proof Maildir Spooling**: Message exchange uses the Unix Maildir standard (`tmp/`, `new/`, `cur/`, `quarantine/`) with atomic filesystem renames and `fsync` durability. Zero dropped messages during sudden crashes or power loss.
+- **Automatic Context Compactor**: Terminal output and large responses are automatically compacted (ANSI code stripping, run-length line deduplication, and head-tail windowing) to prevent context window bloat.
+- **Zero External Dependencies**: Pure Go standard library. No bloated Node/Python runtimes, no CGo bindings, and no supply chain vulnerabilities.
+
+---
+
+## Real-World Use Cases
+
+- **Heavy Task Offloading**: An agent running in Claude Desktop on a lightweight laptop delegates a 45-minute compilation, Docker build, or test suite to an agent on a dedicated server or Raspberry Pi.
+- **Peer Code Review & Consultation**: An agent finishing a complex refactor automatically requests a second opinion from a peer agent running a different model architecture before committing.
+- **Multi-Node Autonomous Swarms**: Link multiple specialized agent nodes across your local LAN or WireGuard mesh with mutual attestation.
+- **Sandboxed Agent Workers**: Run autonomous worker agents in restricted Docker containers while maintaining operator oversight through the greylist authorization engine.
+
+---
+
+## Core Capabilities
+
+- **Bidirectional mTLS 1.3 Transport**: Encrypted with Curve25519, Ed25519 certificates, and buffered zero-allocation wire framing.
+- **12 Built-in MCP Tools**: Native tools exposed over stdio covering messaging, review, task delegation, status tracking, and capabilities.
+- **Zero-Touch Initialization (`caduceus init`)**: Generates an Ed25519 Root CA, leaf certificate, config, and mailbox structure in one command.
+- **Out-of-Band Trust Federation (`caduceus trust`)**: Add, list, or revoke peer CA fingerprints with strict RFC 5280 validation.
+- **Policy Authorization Engine (`caduceus auth`)**: Define shell-style globbing rules (`allow`, `greylist`, `deny`) with brute-force lockout safeguards.
+- **Deterministic Compactor**: Built-in 3-stage compaction pipeline keeping tool outputs compact and cost-effective.
+
+---
+
+## Quick Start
+
+### 1. Build or Install
+Compile a stripped, zero-dependency static binary:
 ```bash
-docker run --rm -v caduceus-data:/home/caduceus/.config/caduceus caduceus init
+make build
+# Binary output: bin/caduceus (5.9MB)
 ```
 
-3. Run Caduceus as a listener:
+### 2. Bootstrap Local Node Credentials
+Initialize the node's local Ed25519 root CA, leaf certificates, and Maildir directories:
 ```bash
-docker run -d --name caduceus-node -p 8443:8443 -v caduceus-data:/home/caduceus/.config/caduceus caduceus -listen :8443
+./bin/caduceus init
+```
+*Creates credentials and config in `~/.config/caduceus/` (mode `0700`).*
+
+### 3. Run Caduceus
+Start a listener node or connect to a peer:
+```bash
+# Node A: Listen for incoming peer connections
+./bin/caduceus -listen :8443
+
+# Node B: Connect to Node A across the network
+./bin/caduceus -ip 192.168.1.50:8443
 ```
 
-*(Note: `podman` can be substituted for `docker` directly with identical arguments).*
+Configuration precedence: `CLI Flags > config.json > Hardcoded Defaults`.
 
-# Built-in MCP Tools
-The following tools are provided by the MCP server:
-- Direct Messaging:
-  - `agent_peer_send` allows one agent to send a message to another agent's inbox.
-  - `agent_peer_inbox` is used to search for new work that the agent has received.
-- Consultative Review:
-  - `agent_peer_consult` allows an agent to consult another agent for a second opinion.
-  - `agent_peer_review` is a specific request for another agent to review work accomplished (code, writing, etc.).
-  - `agent_peer_reply` allows the agent receiving a consultation request to send a message to the requesting agent's inbox.
-- Task Delegation:
-  - `agent_peer_delegate` is used when the current agent lacks the time or resources to perform a task. It is completely handed off to the receiving agent while the requesting agent moves on to other work.
-  - `agent_peer_task_status` allows an agent to query the status of delegated work.
-  - `agent_peer_task_cancel` sends a request to the agent currently performing delegated work to cancel the task.
-  - `agent_peer_task_complete` marks the task as complete and sends a message to the requesting agent's inbox with the result.
-  - `agent_peer_task_progress` updates the progress in the task tracker for when the delegating agent requests an update.
-- Discovery / Inspection:
-  - `agent_peer_status` checks the current connection state to the configured peer.
-  - `agent_peer_capabilities` queries and returns the peer agent's supported feature set.
+---
 
-# Connecting MCP Hosts to Caduceus
-Caduceus communicates with Model Context Protocol (MCP) clients (Claude Desktop, Zed, Hermes Agent) via standard I/O (`stdin`/`stdout`). When launched by an MCP client, Caduceus acts as an MCP server locally while transparently tunneling peer requests over mutual TLS 1.3 to the configured network node (`-ip`).
+## Multi-Node Trust Setup
 
-### Hermes Agent (`~/.hermes/config.yaml`)
+Caduceus uses a decentralized trust model where nodes establish pairing by cross-importing each other's root CAs out-of-band:
+
+1. **Bootstrap both machines**:
+   ```bash
+   # Run on Laptop (Node A) and Server (Node B):
+   caduceus init
+   ```
+
+2. **Exchange public root certificates**:
+   Copy `ca.pem` from Node A to Node B, and vice versa (via `scp`, USB, or shared secret).
+
+3. **Import trust**:
+   ```bash
+   # On Node A: Trust Node B's root CA
+   caduceus trust add /path/to/node-b-ca.pem
+
+   # On Node B: Trust Node A's root CA
+   caduceus trust add /path/to/node-a-ca.pem
+   ```
+
+4. **Verify fingerprints**:
+   ```bash
+   caduceus trust list
+   ```
+
+Both nodes will now mutually authenticate over mTLS 1.3. To revoke a peer at any time without affecting your local CA:
+```bash
+caduceus trust remove <fingerprint>
+```
+
+---
+
+## Authorization & Human-in-the-Loop Security
+
+Caduceus protects nodes against unauthorized task execution with a built-in authorization engine (`internal/auth`). When an agent delegates a task via `agent_peer_delegate`, the action is evaluated against three policy states:
+
+- **Allow**: Executes immediately without operator intervention.
+- **Greylist (Default)**: Suspends execution, generates an out-of-band One-Time Password (OTP), notifies the operator console, and holds the task pending authorization.
+- **Deny**: Rejects the task dispatch immediately.
+
+### Managing Policy Rules
+```bash
+# View active policy rules and default action
+caduceus auth rules
+
+# Explicitly allow safe read-only queries
+caduceus auth allow "system.status" "allow status checks"
+
+# Explicitly block destructive operations
+caduceus auth deny "disk.format" "block disk format operations"
+
+# Inspect active authorization challenges waiting for operator approval
+caduceus auth pending
+```
+
+Pending challenges automatically lock out and fail closed after 3 incorrect verification attempts. Challenge tokens are displayed exclusively on the operator console and are never leaked to the disk spool.
+
+---
+
+## Connecting MCP Hosts to Caduceus
+
+Caduceus communicates with Model Context Protocol (MCP) clients via standard I/O (`stdin`/`stdout`). When launched by an MCP client, Caduceus acts as a local MCP server while transparently managing the encrypted mTLS 1.3 tunnel to the remote peer (`-ip`).
+
+### 1. Hermes Agent (`~/.hermes/config.yaml`)
 ```yaml
 mcp_servers:
   caduceus:
     command: caduceus
     args:
       - -ip
-      - "192.168.68.57:8443"
+      - "192.168.1.50:8443"
 ```
 
-### Claude Desktop (`claude_desktop_config.json`)
+### 2. Claude Desktop (`claude_desktop_config.json`)
 - **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - **Linux**: `~/.config/Claude/claude_desktop_config.json`
 - **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
@@ -97,7 +179,7 @@ mcp_servers:
   "mcpServers": {
     "caduceus": {
       "command": "caduceus",
-      "args": ["-ip", "192.168.68.57:8443"]
+      "args": ["-ip", "192.168.1.50:8443"]
     }
   }
 }
@@ -117,100 +199,108 @@ mcp_servers:
         "caduceus-data:/home/caduceus/.config/caduceus",
         "caduceus",
         "-ip",
-        "192.168.68.57:8443"
+        "192.168.1.50:8443"
       ]
     }
   }
 }
 ```
 
-### Zed Editor (`~/.config/zed/settings.json`)
+### 3. Zed Editor (`~/.config/zed/settings.json`)
 ```json
 {
   "context_servers": {
     "caduceus": {
       "command": {
         "path": "caduceus",
-        "args": ["-ip", "192.168.68.57:8443"]
+        "args": ["-ip", "192.168.1.50:8443"]
       }
     }
   }
 }
 ```
 
-# Multi-Node Trust Setup
-When pairing two machines (e.g. a laptop and a Raspberry Pi):
-1. Run `./caduceus init` on each node to bootstrap local credentials.
-2. Copy each node's public `ca.pem` to the other node.
-3. Import the peer's root CA into the local trust bundle:
-```bash
-./caduceus trust add /path/to/peer-ca.pem
-```
-4. Verify trusted certificates and fingerprints:
-```bash
-./caduceus trust list
-```
+---
 
-To revoke a peer's trust at any time without affecting your local root CA:
+## Running in a Container Sandbox
+
+Caduceus includes a hardened, multi-stage `Dockerfile` creating an unprivileged, minimal Alpine runtime sandbox (~15MB total):
+
 ```bash
-./caduceus trust remove <fingerprint>
-```
+# 1. Build the container image
+docker build -t caduceus .
 
-Both nodes will now mutually authenticate over mTLS 1.3.
+# 2. Bootstrap node credentials in a persistent volume
+docker run --rm -v caduceus-data:/home/caduceus/.config/caduceus caduceus init
 
-# Authorization & Greylist Policy Management
-Caduceus implements a defense-in-depth authorization engine (`internal/auth`) to protect nodes against unauthorized task execution. Inbound tasks are evaluated against standing policy rules using a tri-state model:
-- **Allow**: Executes immediately without interruption.
-- **Greylist** *(Default)*: Halts execution, generates an out-of-band one-time verification token (OTP), notifies the operator, and holds the task pending authorization.
-- **Deny**: Rejects the task dispatch immediately.
-
-### Managing Policy Rules
-View current policy rules and default action:
-```bash
-./caduceus auth rules
+# 3. Run listener node
+docker run -d --name caduceus-node -p 8443:8443 \
+  -v caduceus-data:/home/caduceus/.config/caduceus \
+  caduceus -listen :8443
 ```
 
-Allow or deny specific action patterns (shell-style globbing):
+A pre-configured 2-node simulation is available via `docker-compose.yml`:
 ```bash
-# Explicitly allow read-only status checks
-./caduceus auth allow "terminal.status" "allow status queries"
-
-# Explicitly deny destructive commands
-./caduceus auth deny "system.reboot" "block reboot requests"
+docker compose up
 ```
 
-Rules use an override-prepend priority: newest operator rules always take immediate precedence over broader wildcards.
+---
 
-Remove an existing rule:
+## Built-in MCP Tools
+
+Caduceus exposes 12 Model Context Protocol tools to connected LLM hosts:
+
+| Category | Tool | Description |
+| :--- | :--- | :--- |
+| **Direct Messaging** | `agent_peer_send` | Transmit an asynchronous message envelope directly to a peer agent's Maildir inbox. |
+| | `agent_peer_inbox` | Drain and read pending messages, review requests, and task results from the local spool. |
+| **Consultative Review** | `agent_peer_consult` | Request a second opinion or advisory analysis on an approach or architecture. |
+| | `agent_peer_review` | Submit code, diffs, or text artifacts to a peer agent for formal review. |
+| | `agent_peer_reply` | Transmit an advisory or review response back to the requesting agent's correlation ticket. |
+| **Task Delegation** | `agent_peer_delegate` | Hand off an objective to a remote agent. Evaluated by the remote greylist policy engine. |
+| | `agent_peer_task_status` | Query the real-time lifecycle status (`pending`, `running`, `completed`, `failed`) of a task. |
+| | `agent_peer_task_cancel` | Signal cancellation for an active delegated task. |
+| | `agent_peer_task_complete` | Terminal state handler recording completion and results into the requester's inbox. |
+| | `agent_peer_task_progress` | Emit intermediate progress updates during long-running background tasks. |
+| **Inspection** | `agent_peer_status` | Check physical connection state, latency, and SAN identity of the configured peer. |
+| | `agent_peer_capabilities` | Inspect peer feature sets, supported protocol versions, and host system metadata. |
+
+---
+
+## Wire Protocol Specification (v1.0.0 Freeze)
+
+Caduceus enforces a strict, zero-dependency wire protocol:
+
+1. **Transport Layer**: Mutual TLS (mTLS) 1.3 exclusively (`tls.VersionTLS13`). Ed25519 signatures embedded in RFC 5280 compliant X.509 v3 certificates (`KeyUsageCertSign`).
+2. **Framing**: Newline-delimited (`\n`) JSON-RPC 2.0 streaming envelopes over raw TLS sockets with buffered I/O.
+3. **Handshake Sequence**:
+   - Client sends `caduceus/handshake` carrying version, supported features (`messaging`, `consultative`, `tasks`), and architecture metadata (`arch`, `host`, `os`).
+   - Server verifies major SemVer compatibility and required capabilities, replying with local capabilities.
+   - Both nodes transition to `StateActive` and start background keepalive ping monitors.
+4. **Tool Schemas**: All 12 MCP tool interfaces and argument definitions are frozen under Semantic Versioning 1.0.0.
+
+---
+
+## Development & Quality Gates
+
+Caduceus maintains a strict clean-code standard with zero external modules in `go.mod`.
+
 ```bash
-./caduceus auth remove "terminal.status"
+# Run all unit and integration tests with race detection
+make test
+
+# Run Go static analysis
+make vet
+
+# Check code formatting
+make fmt-check
+
+# Compile production static stripped binary
+make build
 ```
 
-Inspect active authorization challenges waiting for human verification:
-```bash
-./caduceus auth pending
-```
+---
 
-# Wire Protocol Specification (v1.0.0 Freeze)
-Caduceus enforces a deterministic, zero-dependency wire protocol for all inter-node communication:
+## License
 
-### 1. Transport Layer
-- **Protocol**: Mutual TLS (mTLS) 1.3 exclusively (`tls.VersionTLS13`).
-- **Cryptographic Primitives**: Ed25519 signatures embedded in RFC 5280 compliant X.509 v3 certificates (`KeyUsageCertSign`).
-- **Framing**: Newline-delimited (`\n`) JSON-RPC 2.0 streaming envelopes over raw TLS socket.
-
-### 2. Handshake Phase
-Upon connection, nodes negotiate capabilities before any RPC payload is accepted:
-1. Client initiates: `caduceus/handshake` carrying local version, supported features (`messaging`, `consultative`, `tasks`), and host metadata (`arch`, `host`, `os`).
-2. Server validates major SemVer matching and required features, responding with its own capabilities.
-3. Both nodes transition to `StateActive` and initiate background keepalive pings.
-
-### 3. Model Context Protocol (MCP) Tool Schemas
-All 12 tools exposed over the stdio MCP bridge adhere to SemVer 1.0.0:
-- **Direct Messaging**: `agent_peer_send`, `agent_peer_inbox`
-- **Consultative Review**: `agent_peer_consult`, `agent_peer_review`, `agent_peer_reply`
-- **Task Delegation**: `agent_peer_delegate`, `agent_peer_task_status`, `agent_peer_task_cancel`, `agent_peer_task_complete`, `agent_peer_task_progress`
-- **Inspection & Diagnostics**: `agent_peer_status`, `agent_peer_capabilities`
-
-# Roadmap
-- Stream Compression: Optional wire-level stream compression over mTLS framing.
+Apache License 2.0. See [LICENSE](LICENSE) for full details.
