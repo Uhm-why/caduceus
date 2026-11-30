@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0) a
 
 ## [Unreleased]
 
+### Added
+
+- Multi-node physical hardware verification over local LAN mTLS 1.3 between independent ARM64 Linux nodes (Apple M2 MacBook Pro <-> Raspberry Pi 5).
+- Dead-letter quarantine spool (`internal/mailbox`): malformed or corrupted JSON messages are atomically moved to `quarantine/`, preventing spool poisoning and infinite log loops.
+- Production container sandbox packaging (`Dockerfile`, `.dockerignore`) running unprivileged (`uid=1000`) on Alpine Linux (~15MB image footprint).
+- Two-node container mesh simulation configuration (`docker-compose.yml`) with automated mutual trust cross-import and persistent volume storage.
+- Formal MCP host client configuration guides in `README.md` for Hermes Agent, Claude Desktop, and Zed Editor.
+- Production binary strip pipeline in `Makefile` (`-ldflags="-s -w" -trimpath`), reducing static binary footprint by ~32.2% (from 8.7MB to 5.9MB).
+- Allocation and performance benchmarks in `internal/mailbox/maildir_test.go`.
+
+### Changed
+
+- Network Framing (`internal/peer/session.go`): Integrated `bufio.Writer` to batch payload and newline delimiters into a single TLS record, eliminating per-frame heap allocations.
+- Frame Routing (`internal/peer/session.go`): Deferred `bytes.Clone()` in `readLoop()` so pings, handshakes, dispatch requests, and malformed frames incur zero heap copying.
+- Struct Alignment & GC Tuning (`internal/peer/session.go`): Reordered `Session` fields to group pointer-bearing members first, reducing garbage collector scan boundary from 216 bytes to 136 bytes (-37%).
+- Stdio MCP Bridge (`internal/peer/mcp_bridge.go`): Buffered standard output response writer, eliminating per-tool-response slice reallocations.
+- ANSI Compactor (`internal/compactor/ansi.go`): Added SIMD vector fast-path (`strings.IndexByte`) executing in ~2ns on clean lines, bypassing the regex state machine on non-ANSI output.
+- Line Deduplication (`internal/compactor/dedupe.go`): Preallocated slice capacity based on input line count, eliminating `runtime.growslice` churn.
+- Mailbox Spooling (`internal/mailbox/maildir.go`): Preallocated slice bounds in `Drain()` and transitioned to stack-local struct deserialization (`var msg Message`).
+- Syscall Caching (`internal/mailbox/maildir.go`): Cached process PID in `Maildir` struct, eliminating `SYS_getpid` context switches on every disk message enqueue.
+- Graceful Shutdown (`cmd/caduceus/main.go`): Added non-blocking OS signal selector to ensure immediate sub-second exit on SIGTERM.
+
 ## [0.3.0] - 2026-11-27
 
 ### Added

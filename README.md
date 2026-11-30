@@ -73,6 +73,71 @@ The following tools are provided by the MCP server:
   - `agent_peer_status` checks the current connection state to the configured peer.
   - `agent_peer_capabilities` queries and returns the peer agent's supported feature set.
 
+# Connecting MCP Hosts to Caduceus
+Caduceus communicates with Model Context Protocol (MCP) clients (Claude Desktop, Zed, Hermes Agent) via standard I/O (`stdin`/`stdout`). When launched by an MCP client, Caduceus acts as an MCP server locally while transparently tunneling peer requests over mutual TLS 1.3 to the configured network node (`-ip`).
+
+### Hermes Agent (`~/.hermes/config.yaml`)
+```yaml
+mcp_servers:
+  caduceus:
+    command: caduceus
+    args:
+      - -ip
+      - "192.168.68.57:8443"
+```
+
+### Claude Desktop (`claude_desktop_config.json`)
+- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Linux**: `~/.config/Claude/claude_desktop_config.json`
+- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+**Native Binary:**
+```json
+{
+  "mcpServers": {
+    "caduceus": {
+      "command": "caduceus",
+      "args": ["-ip", "192.168.68.57:8443"]
+    }
+  }
+}
+```
+
+**Sandboxed Container (Podman / Docker):**
+```json
+{
+  "mcpServers": {
+    "caduceus": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-v",
+        "caduceus-data:/home/caduceus/.config/caduceus",
+        "caduceus",
+        "-ip",
+        "192.168.68.57:8443"
+      ]
+    }
+  }
+}
+```
+
+### Zed Editor (`~/.config/zed/settings.json`)
+```json
+{
+  "context_servers": {
+    "caduceus": {
+      "command": {
+        "path": "caduceus",
+        "args": ["-ip", "192.168.68.57:8443"]
+      }
+    }
+  }
+}
+```
+
 # Multi-Node Trust Setup
 When pairing two machines (e.g. a laptop and a Raspberry Pi):
 1. Run `./caduceus init` on each node to bootstrap local credentials.
@@ -125,6 +190,27 @@ Inspect active authorization challenges waiting for human verification:
 ```bash
 ./caduceus auth pending
 ```
+
+# Wire Protocol Specification (v1.0.0 Freeze)
+Caduceus enforces a deterministic, zero-dependency wire protocol for all inter-node communication:
+
+### 1. Transport Layer
+- **Protocol**: Mutual TLS (mTLS) 1.3 exclusively (`tls.VersionTLS13`).
+- **Cryptographic Primitives**: Ed25519 signatures embedded in RFC 5280 compliant X.509 v3 certificates (`KeyUsageCertSign`).
+- **Framing**: Newline-delimited (`\n`) JSON-RPC 2.0 streaming envelopes over raw TLS socket.
+
+### 2. Handshake Phase
+Upon connection, nodes negotiate capabilities before any RPC payload is accepted:
+1. Client initiates: `caduceus/handshake` carrying local version, supported features (`messaging`, `consultative`, `tasks`), and host metadata (`arch`, `host`, `os`).
+2. Server validates major SemVer matching and required features, responding with its own capabilities.
+3. Both nodes transition to `StateActive` and initiate background keepalive pings.
+
+### 3. Model Context Protocol (MCP) Tool Schemas
+All 12 tools exposed over the stdio MCP bridge adhere to SemVer 1.0.0:
+- **Direct Messaging**: `agent_peer_send`, `agent_peer_inbox`
+- **Consultative Review**: `agent_peer_consult`, `agent_peer_review`, `agent_peer_reply`
+- **Task Delegation**: `agent_peer_delegate`, `agent_peer_task_status`, `agent_peer_task_cancel`, `agent_peer_task_complete`, `agent_peer_task_progress`
+- **Inspection & Diagnostics**: `agent_peer_status`, `agent_peer_capabilities`
 
 # Roadmap
 - Stream Compression: Optional wire-level stream compression over mTLS framing.
