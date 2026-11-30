@@ -317,6 +317,10 @@ func (b *Bridge) ensureConnected(ctx context.Context) error {
 		return nil
 	}
 
+	if b.dialer.config.PeerAddress == "" {
+		return errors.New("no peer address configured (use -ip <host:port>) and no inbound peer has connected")
+	}
+
 	conn, err := b.dialer.Dial(ctx)
 	if err != nil {
 		return err
