@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -22,30 +23,35 @@ import (
 // local Maildir mailbox and peer session, optionally starts the TLS listener, and
 // serves the stdio MCP bridge until terminated.
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "init" {
-		var targetDir string
-		if len(os.Args) > 2 {
-			targetDir = os.Args[2]
-		}
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "help", "-h", "--help":
+			printUsage()
+			return
+		case "init":
+			var targetDir string
+			if len(os.Args) > 2 {
+				targetDir = os.Args[2]
+			}
 
-		if err := config.Init(targetDir); err != nil {
-			log.Fatalf("Initialization failed: %v", err)
-		}
+			if err := config.Init(targetDir); err != nil {
+				log.Fatalf("Initialization failed: %v", err)
+			}
 
-		if targetDir == "" {
-			targetDir = config.DefaultConfigDir()
-		}
-		log.Printf("Initialized Caduceus environment at %s", targetDir)
+			if targetDir == "" {
+				targetDir = config.DefaultConfigDir()
+			}
+			log.Printf("Initialized Caduceus environment at %s", targetDir)
+			return
 
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "trust" {
-		runTrust(os.Args[2:])
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "auth" {
-		runAuth(os.Args[2:])
-		return
+		case "trust":
+			runTrust(os.Args[2:])
+			return
+
+		case "auth":
+			runAuth(os.Args[2:])
+			return
+		}
 	}
 
 	cfg, err := config.ParseAndLoad(os.Args[1:])
@@ -110,4 +116,37 @@ func main() {
 	}
 	cancel()
 	_ = session.Close()
+}
+
+func printUsage() {
+	fmt.Println("Caduceus: Peer-to-Peer mTLS 1.3 Mesh for Autonomous AI Agents")
+	fmt.Println()
+	fmt.Println("Usage:")
+	fmt.Println("  caduceus [flags]                    Run MCP server (stdio bridge)")
+	fmt.Println("  caduceus init [dir]                 Bootstrap credentials and configuration")
+	fmt.Println("  caduceus trust <list|add|remove>    Manage trusted CA certificates")
+	fmt.Println("  caduceus auth <rules|allow|deny|remove|pending>  Manage authorization policy")
+	fmt.Println("  caduceus help [command]             Show this help message")
+	fmt.Println()
+	fmt.Println("Flags:")
+	fmt.Println("  -listen string")
+	fmt.Println("    	Address to bind for incoming peer connections (e.g. :8443).")
+	fmt.Println("  -ip string")
+	fmt.Println("    	The IP and port [0.0.0.0:0000] of the other machine running caduceus to connect to.")
+	fmt.Println("  -config string")
+	fmt.Println("    	The directory or file path where caduceus configuration is stored.")
+	fmt.Println("  -mailbox-path string")
+	fmt.Println("    	The directory where caduceus persists queued messages.")
+	fmt.Println("  -san string")
+	fmt.Println("    	Expected Subject Alternative Name (SAN).")
+	fmt.Println("  -dial-timeout string")
+	fmt.Println("    	The amount of time the agent will spend trying to dial a peer before aborting.")
+	fmt.Println("  -handshake-timeout string")
+	fmt.Println("    	The amount of time (in seconds) the agent will wait on a handshake before aborting.")
+	fmt.Println("  -idle-timeout string")
+	fmt.Println("    	The amount of time the agent will wait with no activity before aborting.")
+	fmt.Println("  -keepalive string")
+	fmt.Println("    	The set keepalive for the connection.")
+	fmt.Println("  -max-frame-size int")
+	fmt.Println("    	The maximum size of a frame to send to another agent.")
 }

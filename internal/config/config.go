@@ -260,6 +260,10 @@ func ParseAndLoad(args []string) (*Config, error) {
 		return nil, err
 	}
 
+	if flags.NArg() > 0 {
+		return nil, fmt.Errorf("unknown argument %q (run 'caduceus help' for usage)", flags.Arg(0))
+	}
+
 	cfg := DefaultConfig()
 	var err error
 
