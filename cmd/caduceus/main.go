@@ -29,19 +29,7 @@ func main() {
 			printUsage()
 			return
 		case "init":
-			var targetDir string
-			if len(os.Args) > 2 {
-				targetDir = os.Args[2]
-			}
-
-			if err := config.Init(targetDir); err != nil {
-				log.Fatalf("Initialization failed: %v", err)
-			}
-
-			if targetDir == "" {
-				targetDir = config.DefaultConfigDir()
-			}
-			log.Printf("Initialized Caduceus environment at %s", targetDir)
+			runInit(os.Args[2:])
 			return
 
 		case "trust":
