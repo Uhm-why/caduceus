@@ -14,7 +14,7 @@ import (
 func GenerateLeafCert(caKeyPair *KeyPair, opts CertificateOptions) (*KeyPair, error) {
 	caCertBlock, _ := pem.Decode(caKeyPair.CertPEM)
 	if caCertBlock == nil {
-		return nil, errors.New("empty Cert PEM block supplied.")
+		return nil, errors.New("empty Cert PEM block supplied")
 	}
 	if caCertBlock.Type != "CERTIFICATE" {
 		return nil, fmt.Errorf("expected block type `CERTIFICATE`, got %s", caCertBlock.Type)
@@ -27,7 +27,7 @@ func GenerateLeafCert(caKeyPair *KeyPair, opts CertificateOptions) (*KeyPair, er
 
 	caKeyBlock, _ := pem.Decode(caKeyPair.KeyPEM)
 	if caKeyBlock == nil {
-		return nil, errors.New("empty Key PEM block supplied.")
+		return nil, errors.New("empty Key PEM block supplied")
 	}
 	if caKeyBlock.Type != "PRIVATE KEY" {
 		return nil, fmt.Errorf("expected block type `PRIVATE KEY`, got %s", caKeyBlock.Type)
