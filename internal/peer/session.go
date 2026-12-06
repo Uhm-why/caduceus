@@ -17,6 +17,7 @@ import (
 	"github.com/Uhm-why/caduceus/internal/compactor"
 	"github.com/Uhm-why/caduceus/internal/config"
 	"github.com/Uhm-why/caduceus/internal/mailbox"
+	"github.com/Uhm-why/caduceus/internal/task"
 )
 
 // Session manages the state machine, heartbeat monitor, wire framing,
@@ -32,7 +33,7 @@ type Session struct {
 	mailbox    mailbox.Mailbox
 	localCaps  *Capabilities
 	remoteCaps *Capabilities
-	tasks      TaskManager
+	tasks      task.TaskManager
 	compactor  *compactor.Compactor
 	auth       auth.AuthManager
 	remoteSAN  string
@@ -54,7 +55,7 @@ var ErrMarshalling = errors.New("error marshaling json")
 // NewSession constructs an idle Session initialized with cfg, mb, default capabilities,
 // a TaskManager, and a Compactor.
 func NewSession(cfg *config.Config, mb mailbox.Mailbox) *Session {
-	taskMgr := NewTaskManager(mb)
+	taskMgr := task.NewTaskManager(mb)
 	comp := compactor.New(cfg.Compactor)
 	taskMgr.SetCompactor(comp)
 	authMgr := auth.NewAuthManager(nil, 5*time.Minute)
@@ -110,7 +111,7 @@ func (s *Session) HasRemoteFeature(feature string) bool {
 }
 
 // TaskManager returns the TaskManager instance associated with this session.
-func (s *Session) TaskManager() TaskManager {
+func (s *Session) TaskManager() task.TaskManager {
 	return s.tasks
 }
 
@@ -347,7 +348,7 @@ func (s *Session) SendRequest(ctx context.Context, method string, params []byte)
 }
 
 // DispatchTask sends an "agent/task/dispatch" request to delegate a task to the peer agent.
-func (s *Session) DispatchTask(ctx context.Context, req TaskDispatchRequest) (*TaskDispatchResponse, error) {
+func (s *Session) DispatchTask(ctx context.Context, req task.TaskDispatchRequest) (*task.TaskDispatchResponse, error) {
 	params, err := json.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("marshalling task dispatch request: %w", err)
@@ -367,7 +368,7 @@ func (s *Session) DispatchTask(ctx context.Context, req TaskDispatchRequest) (*T
 		return nil, rpcRes.Error
 	}
 
-	var dispatchRes TaskDispatchResponse
+	var dispatchRes task.TaskDispatchResponse
 	if err := json.Unmarshal(rpcRes.Result, &dispatchRes); err != nil {
 		return nil, fmt.Errorf("unmarshaling task dispatch result: %w", err)
 	}
@@ -377,8 +378,8 @@ func (s *Session) DispatchTask(ctx context.Context, req TaskDispatchRequest) (*T
 
 // QueryTaskStatus sends an "agent/task/status" request to query progress, state, and results
 // of a task executing on the peer.
-func (s *Session) QueryTaskStatus(ctx context.Context, taskID string) (*TaskStatusResponse, error) {
-	req := &TaskStatusRequest{TaskID: taskID}
+func (s *Session) QueryTaskStatus(ctx context.Context, taskID string) (*task.TaskStatusResponse, error) {
+	req := &task.TaskStatusRequest{TaskID: taskID}
 	params, err := json.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("marshaling task query: %w", err)
@@ -398,7 +399,7 @@ func (s *Session) QueryTaskStatus(ctx context.Context, taskID string) (*TaskStat
 		return nil, rpcRes.Error
 	}
 
-	var statusRes TaskStatusResponse
+	var statusRes task.TaskStatusResponse
 	err = json.Unmarshal(rpcRes.Result, &statusRes)
 	if err != nil {
 		return nil, fmt.Errorf("unmarshaling task status RPC response: %w", err)
@@ -408,8 +409,8 @@ func (s *Session) QueryTaskStatus(ctx context.Context, taskID string) (*TaskStat
 }
 
 // CancelTask sends an "agent/task/cancel" request to terminate an active task on the peer.
-func (s *Session) CancelTask(ctx context.Context, taskID string, reason string) (*TaskCancelResponse, error) {
-	req := &TaskCancelRequest{
+func (s *Session) CancelTask(ctx context.Context, taskID string, reason string) (*task.TaskCancelResponse, error) {
+	req := &task.TaskCancelRequest{
 		TaskID: taskID,
 		Reason: reason,
 	}
@@ -433,7 +434,7 @@ func (s *Session) CancelTask(ctx context.Context, taskID string, reason string) 
 		return nil, rpcRes.Error
 	}
 
-	var cancelRes TaskCancelResponse
+	var cancelRes task.TaskCancelResponse
 	err = json.Unmarshal(rpcRes.Result, &cancelRes)
 	if err != nil {
 		return nil, fmt.Errorf("unmarshaling task cancel result: %w", err)
@@ -601,7 +602,7 @@ func (s *Session) readLoop() {
 				}
 				_ = s.writeFrame(outPayload)
 			} else if envelope.Method == "agent/task/dispatch" && envelope.ID > 0 {
-				var req TaskDispatchRequest
+				var req task.TaskDispatchRequest
 				if err := json.Unmarshal(envelope.Params, &req); err != nil {
 					_ = s.sendErrorResponse(envelope.ID, -32602, "error unmarshaling dispatch envelope params")
 					continue
@@ -612,7 +613,7 @@ func (s *Session) readLoop() {
 
 					switch decision {
 					case auth.PolicyDeny:
-						_ = s.sendSuccessResponse(envelope.ID, &TaskDispatchResponse{
+						_ = s.sendSuccessResponse(envelope.ID, &task.TaskDispatchResponse{
 							TaskID:   req.TaskID,
 							Accepted: false,
 							Reason:   "action denied by policy",
@@ -638,7 +639,7 @@ func (s *Session) readLoop() {
 
 						log.Printf("[SECURITY] Greylist authorization required for task %q from peer %s (action: %q). Operator OTP: %s", req.TaskID, s.remoteSAN, req.Objective, pending.Token)
 
-						_ = s.sendSuccessResponse(envelope.ID, &TaskDispatchResponse{
+						_ = s.sendSuccessResponse(envelope.ID, &task.TaskDispatchResponse{
 							TaskID:       req.TaskID,
 							Accepted:     false,
 							Reason:       "action requires operator authorization",
@@ -672,43 +673,23 @@ func (s *Session) readLoop() {
 				_ = s.sendSuccessResponse(envelope.ID, dispatchRes)
 
 			} else if envelope.Method == "agent/task/status" && envelope.ID > 0 {
-				var req TaskStatusRequest
+				var req task.TaskStatusRequest
 				if err := json.Unmarshal(envelope.Params, &req); err != nil {
 					_ = s.sendErrorResponse(envelope.ID, -32602, "error unmarshaling status envelope params")
 					continue
 				}
 
-				task, ok := s.tasks.Get(req.TaskID)
+				t, ok := s.tasks.Get(req.TaskID)
 				if !ok {
 					_ = s.sendErrorResponse(envelope.ID, -32001, "task not found: "+req.TaskID)
 					continue
 				}
 
-				task.mu.RLock()
-				var elapsed int64
-				if !task.CreatedAt.IsZero() {
-					if !task.CompletedAt.IsZero() {
-						elapsed = int64(task.CompletedAt.Sub(task.CreatedAt).Seconds())
-					} else {
-						elapsed = int64(time.Since(task.CreatedAt).Seconds())
-					}
-				}
-
-				statusRes := &TaskStatusResponse{
-					TaskID:     task.ID,
-					State:      task.State.String(),
-					Progress:   task.Progress,
-					Result:     task.Result,
-					Artifacts:  task.Artifacts,
-					Error:      task.ErrorMsg,
-					ElapsedSec: elapsed,
-				}
-				task.mu.RUnlock()
-
+				statusRes := t.StatusResponse()
 				_ = s.sendSuccessResponse(envelope.ID, statusRes)
 
 			} else if envelope.Method == "agent/task/cancel" && envelope.ID > 0 {
-				var req TaskCancelRequest
+				var req task.TaskCancelRequest
 				if err := json.Unmarshal(envelope.Params, &req); err != nil {
 					_ = s.sendErrorResponse(envelope.ID, -32602, "error unmarshaling cancel envelope params")
 					continue

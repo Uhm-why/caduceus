@@ -1,4 +1,4 @@
-package peer
+package task
 
 import (
 	"context"
@@ -134,4 +134,29 @@ type Task struct {
 	CompletedAt time.Time          `json:"completed_at,omitempty"`
 	cancelFn    context.CancelFunc `json:"-"`
 	mu          sync.RWMutex       `json:"-"`
+}
+
+// StatusResponse returns a thread-safe snapshot of the task's status for wire replies.
+func (t *Task) StatusResponse() *TaskStatusResponse {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	var elapsed int64
+	if !t.CreatedAt.IsZero() {
+		if !t.CompletedAt.IsZero() {
+			elapsed = int64(t.CompletedAt.Sub(t.CreatedAt).Seconds())
+		} else {
+			elapsed = int64(time.Since(t.CreatedAt).Seconds())
+		}
+	}
+
+	return &TaskStatusResponse{
+		TaskID:     t.ID,
+		State:      t.State.String(),
+		Progress:   t.Progress,
+		Result:     t.Result,
+		Artifacts:  t.Artifacts,
+		Error:      t.ErrorMsg,
+		ElapsedSec: elapsed,
+	}
 }

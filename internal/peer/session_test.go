@@ -17,6 +17,7 @@ import (
 	"github.com/Uhm-why/caduceus/internal/auth"
 	"github.com/Uhm-why/caduceus/internal/config"
 	"github.com/Uhm-why/caduceus/internal/mailbox"
+	"github.com/Uhm-why/caduceus/internal/task"
 )
 
 func setupTestPipe(t *testing.T) (*tls.Conn, *tls.Conn) {
@@ -363,7 +364,7 @@ func TestTaskDelegation_WireFlow(t *testing.T) {
 		t.Fatalf("server missing remote tasks feature")
 	}
 
-	req := &TaskDispatchRequest{
+	req := &task.TaskDispatchRequest{
 		TaskID:     "tkt-wire-001",
 		Objective:  "Inspect RF trace",
 		Context:    "Spectrum analyzer 10 GHz",
@@ -389,7 +390,7 @@ func TestTaskDelegation_WireFlow(t *testing.T) {
 	if !ok {
 		t.Fatalf("server does not have a task with id `tkt-wire-001`")
 	}
-	if srvTask.State != TaskStateRunning {
+	if srvTask.State != task.TaskStateRunning {
 		t.Fatalf("server task not in TaskStateRunning, got %s", srvTask.State.String())
 	}
 	if srvTask.Objective != "Inspect RF trace" {
@@ -427,7 +428,7 @@ func TestTaskDelegation_WireFlow(t *testing.T) {
 		t.Fatalf("expected there to be 1 artifact `/logs/trace.png`, got %v", statusDone.Artifacts)
 	}
 
-	req2 := TaskDispatchRequest{
+	req2 := task.TaskDispatchRequest{
 		TaskID:    "tkt-wire-002",
 		Objective: "Long burn-in",
 	}
@@ -472,7 +473,7 @@ func TestTaskDelegation_PolicyDeny(t *testing.T) {
 	clientSession.Attach(ctx, clientConn)
 	clientSession.PerformHandshake(ctx)
 
-	req := TaskDispatchRequest{
+	req := task.TaskDispatchRequest{
 		TaskID:     "tkt-deny-001",
 		Objective:  "dangerous.exec",
 		TimeoutSec: 30,
@@ -501,7 +502,7 @@ func TestTaskDelegation_PolicyGreylist(t *testing.T) {
 	clientSession.Attach(ctx, clientConn)
 	clientSession.PerformHandshake(ctx)
 
-	req := TaskDispatchRequest{
+	req := task.TaskDispatchRequest{
 		TaskID:     "tkt-grey-001",
 		Objective:  "semi-trusted.action",
 		TimeoutSec: 60,

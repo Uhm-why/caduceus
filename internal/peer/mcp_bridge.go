@@ -10,6 +10,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/Uhm-why/caduceus/internal/task"
 )
 
 // Bridge exposes Caduceus peer capabilities and task tools as a Model Context
@@ -980,7 +982,7 @@ func (b *Bridge) Serve(ctx context.Context) error {
 					taskArgs.TimeoutSec = 60
 				}
 
-				dispatchRes, err := b.session.DispatchTask(ctx, TaskDispatchRequest{
+				dispatchRes, err := b.session.DispatchTask(ctx, task.TaskDispatchRequest{
 					TaskID:     taskArgs.TaskID,
 					Objective:  taskArgs.Objective,
 					Context:    taskArgs.Context,
