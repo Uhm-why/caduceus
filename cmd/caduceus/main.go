@@ -15,6 +15,7 @@ import (
 
 	"github.com/Uhm-why/caduceus/internal/config"
 	"github.com/Uhm-why/caduceus/internal/mailbox"
+	"github.com/Uhm-why/caduceus/internal/mcp"
 	"github.com/Uhm-why/caduceus/internal/peer"
 )
 
@@ -60,7 +61,7 @@ func main() {
 
 	session := peer.NewSession(cfg, mb)
 	dialer := peer.NewDialer(cfg)
-	bridge := peer.NewBridge(session, dialer)
+	bridge := mcp.NewBridge(session, dialer)
 
 	if cfg.ListenAddress != "" {
 		listener := peer.NewListener(cfg)

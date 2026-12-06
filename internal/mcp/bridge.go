@@ -1,4 +1,4 @@
-package peer
+package mcp
 
 import (
 	"bufio"
@@ -6,26 +6,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"os"
 	"sync"
 	"time"
 
+	"github.com/Uhm-why/caduceus/internal/peer"
 	"github.com/Uhm-why/caduceus/internal/task"
 )
 
 // Bridge exposes Caduceus peer capabilities and task tools as a Model Context
 // Protocol (MCP) server over standard I/O (stdin/stdout).
 type Bridge struct {
-	session      *Session
-	dialer       *Dialer
+	session      *peer.Session
+	dialer       *peer.Dialer
 	stdoutWriter *bufio.Writer
 	stdoutMu     sync.Mutex
 	dialMu       sync.Mutex
 }
 
 // NewBridge creates a new MCP Bridge backed by session and dialer.
-func NewBridge(s *Session, d *Dialer) *Bridge {
+func NewBridge(s *peer.Session, d *peer.Dialer) *Bridge {
 	return &Bridge{
 		session:      s,
 		dialer:       d,
@@ -52,7 +54,7 @@ type StdioResponse struct {
 func (b *Bridge) writeResponse(resp any) error {
 	marshResp, err := json.Marshal(resp)
 	if err != nil {
-		return fmt.Errorf("marshalling json: %w", ErrMarshalling)
+		return fmt.Errorf("marshalling json: %w", peer.ErrMarshalling)
 	}
 	b.stdoutMu.Lock()
 	defer b.stdoutMu.Unlock()
@@ -315,11 +317,11 @@ var agentPeerTaskProgressTool = ToolDescriptor{
 func (b *Bridge) ensureConnected(ctx context.Context) error {
 	b.dialMu.Lock()
 	defer b.dialMu.Unlock()
-	if b.session.State() != StateIdle {
+	if b.session.State() != peer.StateIdle {
 		return nil
 	}
 
-	if b.dialer.config.PeerAddress == "" {
+	if b.dialer.Config.PeerAddress == "" {
 		return errors.New("no peer address configured (use -ip <host:port>) and no inbound peer has connected")
 	}
 
@@ -328,11 +330,11 @@ func (b *Bridge) ensureConnected(ctx context.Context) error {
 		return err
 	}
 
-	if err := b.session.Attach(ctx, conn); err != nil && !errors.Is(err, ErrSessionActive) {
+	if err := b.session.Attach(ctx, conn); err != nil && !errors.Is(err, peer.ErrSessionActive) {
 		return err
 	}
 
-	if errors.Is(err, ErrSessionActive) {
+	if errors.Is(err, peer.ErrSessionActive) {
 		return nil
 	}
 
@@ -346,8 +348,18 @@ func (b *Bridge) ensureConnected(ctx context.Context) error {
 
 // Serve reads newline-delimited MCP JSON-RPC requests from standard input and
 // writes responses to standard output until EOF is reached or ctx is canceled.
+// Serve starts the stdio JSON-RPC loop reading from os.Stdin and writing to os.Stdout.
 func (b *Bridge) Serve(ctx context.Context) error {
-	scanner := bufio.NewScanner(os.Stdin)
+	return b.ServeStream(ctx, os.Stdin, os.Stdout)
+}
+
+// ServeStream runs the JSON-RPC loop over custom input/output streams.
+func (b *Bridge) ServeStream(ctx context.Context, in io.Reader, out io.Writer) error {
+	b.stdoutMu.Lock()
+	b.stdoutWriter = bufio.NewWriter(out)
+	b.stdoutMu.Unlock()
+
+	scanner := bufio.NewScanner(in)
 	scanner.Buffer(make([]byte, 4096), 10485760)
 
 	for scanner.Scan() {
@@ -423,7 +435,7 @@ func (b *Bridge) Serve(ctx context.Context) error {
 			}
 
 			if callParams.Name == "agent_peer_send" {
-				if b.session.State() == StateIdle {
+				if b.session.State() == peer.StateIdle {
 					if err := b.ensureConnected(ctx); err != nil {
 						b.writeResponse(StdioResponse{
 							JSONRPC: "2.0",
@@ -530,7 +542,7 @@ func (b *Bridge) Serve(ctx context.Context) error {
 			}
 
 			if callParams.Name == "agent_peer_capabilities" {
-				if b.session.State() == StateIdle {
+				if b.session.State() == peer.StateIdle {
 					if err := b.ensureConnected(ctx); err != nil {
 						b.writeResponse(StdioResponse{
 							JSONRPC: "2.0",
@@ -546,7 +558,7 @@ func (b *Bridge) Serve(ctx context.Context) error {
 					}
 				}
 
-				if b.session.State() != StateActive {
+				if b.session.State() != peer.StateActive {
 					b.writeResponse(StdioResponse{
 						JSONRPC: "2.0",
 						ID:      req.ID,

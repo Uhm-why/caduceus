@@ -11,29 +11,29 @@ import (
 
 // Dialer establishes outbound mTLS 1.3 connections to a configured peer.
 type Dialer struct {
-	config *config.Config
+	Config *config.Config
 }
 
 // NewDialer constructs a Dialer configured with cfg.
 func NewDialer(cfg *config.Config) *Dialer {
 	return &Dialer{
-		config: cfg,
+		Config: cfg,
 	}
 }
 
 // Dial initiates a TLS connection to cfg.PeerAddress within the configured DialTimeout.
 func (d *Dialer) Dial(ctx context.Context) (*tls.Conn, error) {
-	intCtx, cancel := context.WithTimeout(ctx, d.config.DialTimeout)
+	intCtx, cancel := context.WithTimeout(ctx, d.Config.DialTimeout)
 
 	defer cancel()
 
-	tlsCfg, err := TLSClientConfig(d.config)
+	tlsCfg, err := TLSClientConfig(d.Config)
 	if err != nil {
 		return nil, err
 	}
 
 	dialer := &net.Dialer{
-		KeepAlive: d.config.KeepAlive,
+		KeepAlive: d.Config.KeepAlive,
 	}
 
 	tlsDialer := &tls.Dialer{
@@ -41,10 +41,10 @@ func (d *Dialer) Dial(ctx context.Context) (*tls.Conn, error) {
 		Config:    tlsCfg,
 	}
 
-	rawConn, err := tlsDialer.DialContext(intCtx, "tcp", d.config.PeerAddress)
+	rawConn, err := tlsDialer.DialContext(intCtx, "tcp", d.Config.PeerAddress)
 
 	if err != nil {
-		return nil, fmt.Errorf("dialer peer %s: %w", d.config.PeerAddress, err)
+		return nil, fmt.Errorf("dialer peer %s: %w", d.Config.PeerAddress, err)
 	}
 
 	tlsConn, ok := rawConn.(*tls.Conn)
