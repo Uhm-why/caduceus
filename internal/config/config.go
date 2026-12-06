@@ -1,5 +1,5 @@
 // Package config manages configuration resolution, file-based loading, CLI flag
-// parsing, environment validation, and cryptographic initialization for Caduceus.
+// parsing, and invariant validation for Caduceus runtime environments.
 package config
 
 import (

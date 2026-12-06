@@ -1,3 +1,5 @@
+// Package mcp provides the Model Context Protocol (MCP) server implementation over
+// standard I/O (stdin/stdout), exposing Caduceus peer capabilities and task tools to host agents.
 package mcp
 
 import (

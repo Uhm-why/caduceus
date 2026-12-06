@@ -1,3 +1,5 @@
+// Package task manages the asynchronous task delegation lifecycle, state transitions,
+// cancellation handles, and execution metadata.
 package task
 
 import (

@@ -1,6 +1,5 @@
 // Package peer provides bidirectional mTLS 1.3 transport, JSON-RPC wire framing,
-// capability negotiation, consultative and task delegation lifecycles, and a stdio
-// Model Context Protocol (MCP) bridge.
+// capability negotiation, and active connection session multiplexing.
 package peer
 
 // ServerState represents the operational connection state of a peer session.

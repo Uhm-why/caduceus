@@ -9,6 +9,8 @@ import (
 	"time"
 )
 
+// GenerateCA generates a self-signed Ed25519 root Certificate Authority (CA)
+// valid for 10 years, returning the PEM-encoded certificate and private key.
 func GenerateCA() (*KeyPair, error) {
 	caPubKey, caPrivKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {

@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+// GenerateLeafCert creates a subordinate Ed25519 leaf certificate signed by the
+// provided root CA KeyPair, with ClientAuth and ServerAuth extended key usages for mTLS.
 func GenerateLeafCert(caKeyPair *KeyPair, opts CertificateOptions) (*KeyPair, error) {
 	caCertBlock, _ := pem.Decode(caKeyPair.CertPEM)
 	if caCertBlock == nil {

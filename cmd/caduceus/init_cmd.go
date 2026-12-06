@@ -12,6 +12,9 @@ import (
 	"github.com/Uhm-why/caduceus/internal/pki"
 )
 
+// executeInit provisions the directory tree, default configuration file, and Ed25519
+// root CA and leaf certificate credentials in targetDir. It returns an error if ca.key
+// already exists to prevent clobbering an active installation.
 func executeInit(targetDir string) error {
 	if targetDir == "" {
 		targetDir = config.DefaultConfigDir()
@@ -107,6 +110,8 @@ func executeInit(targetDir string) error {
 	return nil
 }
 
+// runInit dispatches the "init" subcommand from the CLI, parsing optional target
+// directory arguments and executing filesystem bootstrap.
 func runInit(args []string) {
 	targetDir := config.DefaultConfigDir()
 	if len(args) > 0 && args[0] != "" {
