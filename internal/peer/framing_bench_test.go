@@ -69,6 +69,21 @@ func BenchmarkFraming_MarshalResponse(b *testing.B) {
 	}
 }
 
+func BenchmarkFraming_UnmarshalResponse(b *testing.B) {
+	raw := []byte(`{"jsonrpc":"2.0","id":42,"result":{"status":"completed","output":"all tests passed cleanly"}}`)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+
+	for i := 0; i < b.N; i++ {
+		var resp Response
+		if err := json.Unmarshal(raw, &resp); err != nil {
+			b.Fatalf("json.Unmarshal failed: %v", err)
+		}
+		benchRespSink = resp
+	}
+}
+
 func BenchmarkCapabilities_Roundtrip(b *testing.B) {
 	caps := DefaultCapabilities()
 
