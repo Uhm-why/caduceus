@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-07
+
+### Added
+
+- **Modular PKI Engine (`internal/pki`)**: Pure in-memory cryptographic subsystem for generating Ed25519 root Certificate Authorities and subordinate X.509 v3 leaf certificates with zero filesystem side effects. Includes comprehensive in-memory test suite (`pki_test.go`) validating certificate chains, SANs, and IP constraints.
+- **Dedicated CLI Subcommand (`cmd/caduceus/init_cmd.go`)**: Extracted environment and filesystem initialization from the configuration package into a dedicated CLI command, featuring an idempotency guard preventing accidental credential overwrite and complete filesystem test coverage (`init_cmd_test.go`).
+- **Task Orchestration Engine (`internal/task`)**: Standalone state machine package managing the delegated task execution lifecycle (`Queued`, `Running`, `Completed`, `Failed`, `Aborted`), context cancellation registries, Maildir event dispatch, and thread-safe status reporting via `Task.StatusResponse()`.
+- **Model Context Protocol Server (`internal/mcp`)**: Extracted the stdio JSON-RPC 2.0 host agent interface from `internal/peer` into an independent package, cleanly separating the tool catalog (`tools.go`), protocol wire definitions (`types.go`), and runtime server loop (`bridge.go`). Includes full stream test suite (`bridge_test.go`).
+- **Runtime Configuration Test Suite (`internal/config/config_test.go`)**: Exhaustive unit test suite covering configuration validation invariants, default fallbacks, custom JSON duration parsing, and multi-directory resolution.
+- **Dedicated `types.go` Architecture**: Standardized dedicated `types.go` definitions across all 9 internal packages (`auth`, `compactor`, `config`, `mailbox`, `mcp`, `peer`, `pki`, `task`, `trust`).
+
+### Changed
+
+- **Package Architecture & Decoupling**: Completely decoupled `internal/peer` from host agent interfaces and task state machines. `internal/peer` is now strictly focused on mTLS 1.3 transport, binary framing, keepalives, and remote RPC multiplexing.
+- **Pure Declarative Configuration (`internal/config`)**: Stripped legacy crypto initialization logic from `internal/config`, leaving it purely focused on configuration resolution, flag parsing, and invariant validation.
+- **Acyclic Dependency Hierarchy**: Enforced unidirectional import relationships across the entire repository (`pki`, `mailbox`, `compactor` -> `task` -> `peer` -> `mcp` -> `cmd/caduceus`).
+
 ## [1.0.1] - 2026-11-30
 
 ### Fixed
