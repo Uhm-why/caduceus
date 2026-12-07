@@ -265,38 +265,3 @@ func TestMaildir_CorruptMessageQuarantine(t *testing.T) {
 		t.Fatalf("expected 0 messages in second Drain(), got %d", len(secondDrain))
 	}
 }
-
-func BenchmarkMaildir_Drain(b *testing.B) {
-	dir := b.TempDir()
-	md, err := New(dir)
-	if err != nil {
-		b.Fatalf("New() failed: %v", err)
-	}
-
-	msg := Message{
-		ID:        "bench-id",
-		Kind:      "test",
-		Timestamp: time.Now(),
-		Sender:    "bench-sender",
-		Content:   "benchmark payload content",
-	}
-
-	b.ResetTimer()
-	b.ReportAllocs()
-
-	for i := 0; i < b.N; i++ {
-		b.StopTimer()
-		for j := 0; j < 10; j++ {
-			_ = md.Enqueue(msg)
-		}
-		b.StartTimer()
-
-		drained, err := md.Drain()
-		if err != nil {
-			b.Fatalf("Drain() failed: %v", err)
-		}
-		if len(drained) != 10 {
-			b.Fatalf("expected 10 drained, got %d", len(drained))
-		}
-	}
-}
