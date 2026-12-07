@@ -141,6 +141,15 @@ func TestMaildir_DrainEmptiesQueue(t *testing.T) {
 		t.Fatalf("expected 0 entries in `new` after drain, but got %d", len(entries))
 	}
 
+	curEntries, err := os.ReadDir(testDir.curDir)
+	if err != nil {
+		t.Fatalf("error reading `/cur` after drain: %v", err)
+	}
+
+	if len(curEntries) != 1 {
+		t.Fatalf("expected 1 entry in `/cur` after drain, got %d", len(curEntries))
+	}
+
 }
 
 func TestMaildir_PersistenceAcrossRestarts(t *testing.T) {

@@ -556,4 +556,13 @@ func TestTaskDelegation_PolicyGreylist(t *testing.T) {
 	if settled.State != auth.AuthStateApproved {
 		t.Errorf("expected AuthStateApproved after verify, got %v", settled.State)
 	}
+
+	// Re-dispatching the approved task should now be accepted immediately
+	resApproved, err := clientSession.DispatchTask(ctx, req)
+	if err != nil {
+		t.Fatalf("unexpected error re-dispatching approved task: %v", err)
+	}
+	if !resApproved.Accepted {
+		t.Fatalf("expected approved task to be accepted, got false")
+	}
 }

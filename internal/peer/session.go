@@ -590,6 +590,8 @@ func (s *Session) readLoop() {
 				})
 				if err != nil {
 					log.Printf("error enqueuing inbound message: %v", err)
+					_ = s.sendErrorResponse(envelope.ID, -32000, "failed to enqueue message: "+err.Error())
+					continue
 				}
 				res := Response{
 					JSONRPC: "2.0",
@@ -621,6 +623,24 @@ func (s *Session) readLoop() {
 						continue
 
 					case auth.PolicyGreylist:
+						// If the request supplies a token, attempt verification immediately.
+						if req.Token != "" {
+							if err := s.auth.Verify(req.TaskID, req.Token); err != nil {
+								_ = s.sendSuccessResponse(envelope.ID, &task.TaskDispatchResponse{
+									TaskID:   req.TaskID,
+									Accepted: false,
+									Reason:   "authorization token verification failed: " + err.Error(),
+								})
+								continue
+							}
+							break
+						}
+
+						// If this task was already approved (e.g. by operator via MCP), proceed to dispatch.
+						if existing, ok := s.auth.Get(req.TaskID); ok && existing.State == auth.AuthStateApproved {
+							break
+						}
+
 						ttl := time.Duration(req.TimeoutSec) * time.Second
 						pending, err := s.auth.CreatePending(req.TaskID, s.remoteSAN, req.Objective, ttl)
 						if err != nil {
@@ -662,12 +682,14 @@ func (s *Session) readLoop() {
 					taskCtx, cancelFn = context.WithCancel(context.Background())
 				}
 
-				_ = taskCtx
-
 				dispatchRes, err := s.tasks.Dispatch(req, cancelFn)
 				if err != nil {
 					_ = s.sendErrorResponse(envelope.ID, -32000, err.Error())
 					continue
+				}
+
+				if t, ok := s.tasks.Get(req.TaskID); ok {
+					t.SetCancelContext(taskCtx)
 				}
 
 				_ = s.sendSuccessResponse(envelope.ID, dispatchRes)

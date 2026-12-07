@@ -205,3 +205,22 @@ var agentPeerTaskProgressTool = ToolDescriptor{
 		Required: []string{"task_id", "progress"},
 	},
 }
+
+var agentAuthVerifyTool = ToolDescriptor{
+	Name:        "agent_auth_verify",
+	Description: "Verify a human-in-the-loop OTP authorization token for a greylisted task or action. Transitions the authorization state to approved so the task can execute. Check agent_peer_inbox or node logs for the challenge details.",
+	InputSchema: ToolInputSchema{
+		Type: "object",
+		Properties: map[string]PropertyDefinition{
+			"task_id": {
+				Type:        "string",
+				Description: "The unique task or challenge identifier to authorize",
+			},
+			"token": {
+				Type:        "string",
+				Description: "The one-time authorization password (OTP) token string",
+			},
+		},
+		Required: []string{"task_id", "token"},
+	},
+}

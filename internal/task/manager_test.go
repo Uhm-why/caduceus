@@ -222,6 +222,18 @@ func TestTaskManager_CancelAndTerminalRejection(t *testing.T) {
 	if cancelAgain.FinalState != "aborted" {
 		t.Fatalf("expected final state 'aborted', got %q", cancelAgain.FinalState)
 	}
+
+	if err := tm.Complete("task-004", "late completion", nil); err == nil {
+		t.Fatalf("expected Complete() to fail on aborted task, got nil")
+	}
+
+	if err := tm.Fail("task-004", errors.New("late failure")); err == nil {
+		t.Fatalf("expected Fail() to fail on aborted task, got nil")
+	}
+
+	if task.State != TaskStateAborted {
+		t.Fatalf("expected state to remain %v, got %v", TaskStateAborted, task.State)
+	}
 }
 
 func TestTaskManager_ListActive(t *testing.T) {

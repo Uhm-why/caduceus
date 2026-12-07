@@ -90,6 +90,9 @@ func LoadFile(path string, cfg *Config) error {
 	if fc.MailboxPath != nil {
 		cfg.MailboxPath = *fc.MailboxPath
 	}
+	if fc.PolicyPath != nil {
+		cfg.PolicyPath = *fc.PolicyPath
+	}
 	if fc.HandshakeTimeout != nil {
 		cfg.HandshakeTimeout = fc.HandshakeTimeout.Duration()
 	}

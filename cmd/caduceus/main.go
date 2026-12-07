@@ -12,7 +12,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/Uhm-why/caduceus/internal/auth"
 	"github.com/Uhm-why/caduceus/internal/config"
 	"github.com/Uhm-why/caduceus/internal/mailbox"
 	"github.com/Uhm-why/caduceus/internal/mcp"
@@ -60,6 +62,11 @@ func main() {
 	defer cancel()
 
 	session := peer.NewSession(cfg, mb)
+	policy, err := auth.LoadPolicy(cfg.PolicyPath)
+	if err != nil {
+		log.Fatalf("Failed to load authorization policy at %s: %v", cfg.PolicyPath, err)
+	}
+	session.SetAuthManager(auth.NewAuthManager(policy, 5*time.Minute))
 	dialer := peer.NewDialer(cfg)
 	bridge := mcp.NewBridge(session, dialer)
 

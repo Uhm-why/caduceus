@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- **Subsystem Benchmarking Suite**: Comprehensive `testing.B` benchmark harnesses with heap allocation profiling across `internal/compactor`, `internal/mailbox`, `internal/peer`, and `internal/auth`. Includes top-level `make bench` target for repeatable allocation and latency profiling.
+- **Human-in-the-Loop OTP Verification Tool (`agent_auth_verify`)**: 13th built-in Model Context Protocol tool allowing local agents and operators to submit OTP authorization tokens to approve greylisted challenges directly via stdio MCP.
+- **Dynamic Policy Startup Wiring**: Server boot automatically loads and enforces `policy.json` via `-policy` CLI flag, `policy_path` configuration, or default location (`~/.config/caduceus/policy.json`), ensuring rules configured by `caduceus auth allow/deny` are enforced by live daemon sessions.
+- **Greylist Token Dispatch Resolution**: Added optional `Token` parameter to `task.TaskDispatchRequest`. Dispatches submitted with valid OTP tokens or prior approval are authorized and executed immediately.
+- **Live Task Cancellation Contexts**: Dispatched tasks now bind live context cancellation handles (`Task.CancelContext()`, `Task.SetCancelContext()`), ensuring task abort signals propagate to executing workers.
+
+### Fixed
+
+- **Message Acknowledgment Semantics**: Inbound peer messages in `internal/peer/session.go` return explicit JSON-RPC errors if disk persistence fails, preventing false-positive delivery acknowledgments on disk errors.
+- **Task Dispatch Rollback**: Task dispatch in `internal/task/manager.go` rolls back in-memory registrations if mailbox persistence fails.
+- **Maildir Crash Durability Promotion**: `internal/mailbox/maildir.go` promotes messages from `new/` to `cur/` upon `Drain()`, adhering to the Unix Maildir specification and preventing message loss on mid-read process terminations.
+- **Terminal Task State Invariants**: `Complete()` and `Fail()` in `internal/task/manager.go` explicitly reject transitions on tasks that are in `TaskStateAborted`, preventing late worker completions from overwriting operator cancellations.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

@@ -76,12 +76,18 @@ func (tm *DefaultTaskManager) Dispatch(req TaskDispatchRequest, cancelFn context
 	tm.mu.Unlock()
 
 	if tm.mailbox != nil {
-		tm.mailbox.Enqueue(mailbox.Message{
+		err := tm.mailbox.Enqueue(mailbox.Message{
 			Kind:          "task_dispatch",
 			CorrelationID: req.TaskID,
 			Content:       req.Objective,
 			Timestamp:     time.Now().UTC(),
 		})
+		if err != nil {
+			tm.mu.Lock()
+			delete(tm.tasks, req.TaskID)
+			tm.mu.Unlock()
+			return nil, fmt.Errorf("failed to enqueue task dispatch event: %w", err)
+		}
 	}
 
 	return &TaskDispatchResponse{
@@ -129,6 +135,10 @@ func (tm *DefaultTaskManager) Complete(taskID string, result string, artifacts [
 	}
 
 	task.mu.Lock()
+	if task.State == TaskStateAborted {
+		task.mu.Unlock()
+		return fmt.Errorf("cannot complete task %s: task is aborted", taskID)
+	}
 	task.State = TaskStateCompleted
 	task.Result = finalResult
 	task.Artifacts = artifacts
@@ -155,6 +165,10 @@ func (tm *DefaultTaskManager) Fail(taskID string, failureErr error) error {
 	}
 
 	task.mu.Lock()
+	if task.State == TaskStateAborted {
+		task.mu.Unlock()
+		return fmt.Errorf("cannot fail task %s: task is aborted", taskID)
+	}
 	task.State = TaskStateFailed
 	task.ErrorMsg = failureErr.Error()
 	task.CompletedAt = time.Now().UTC()

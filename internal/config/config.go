@@ -77,6 +77,7 @@ func DefaultConfig() *Config {
 		CAPath:      filepath.Join(baseDir, "ca.pem"),
 		PeerSAN:     "caduceus-agent",
 		MailboxPath: filepath.Join(baseDir, "mailbox"),
+		PolicyPath:  filepath.Join(baseDir, "policy.json"),
 
 		HandshakeTimeout: 5 * time.Second,
 		DialTimeout:      5 * time.Second,
@@ -183,6 +184,7 @@ func ParseAndLoad(args []string) (*Config, error) {
 	ipFlag := flags.String("ip", "", "The IP and port [0.0.0.0:0000] of the other machine running caduceus to connect to.")
 	configFlag := flags.String("config", "", "The directory or file path where caduceus configuration is stored.")
 	mailboxFlag := flags.String("mailbox-path", "", "The directory where caduceus persists queued messages.")
+	policyFlag := flags.String("policy", "", "Path to the authorization policy JSON.")
 	sanFlag := flags.String("san", "", "Expected Subject Alternative Name (SAN)")
 	handshakeTimeoutFlag := flags.String("handshake-timeout", "", "The amount of time (in seconds) the agent will wait on a handshake before aborting.")
 	dialTimeoutFlag := flags.String("dial-timeout", "", "The amount of time the agent will spend trying to dial a peer before aborting.")
@@ -213,6 +215,7 @@ func ParseAndLoad(args []string) (*Config, error) {
 		cfg.TLSKeyPath = filepath.Join(baseDir, "key.pem")
 		cfg.CAPath = filepath.Join(baseDir, "ca.pem")
 		cfg.MailboxPath = filepath.Join(baseDir, "mailbox")
+		cfg.PolicyPath = filepath.Join(baseDir, "policy.json")
 		cfg.Compactor.SpilloverDir = filepath.Join(baseDir, "spillover")
 	}
 
@@ -235,6 +238,9 @@ func ParseAndLoad(args []string) (*Config, error) {
 	}
 	if explicit["mailbox-path"] {
 		cfg.MailboxPath = *mailboxFlag
+	}
+	if explicit["policy"] {
+		cfg.PolicyPath = *policyFlag
 	}
 
 	if explicit["handshake-timeout"] {

@@ -82,6 +82,7 @@ type TaskDispatchRequest struct {
 	Context    string `json:"context"`
 	TimeoutSec int    `json:"timeout_sec"`
 	Priority   int    `json:"priority,omitempty"`
+	Token      string `json:"token,omitempty"`
 }
 
 // TaskDispatchResponse defines the peer's immediate acceptance or rejection of a task dispatch.
@@ -135,7 +136,25 @@ type Task struct {
 	StartedAt   time.Time          `json:"started_at,omitempty"`
 	CompletedAt time.Time          `json:"completed_at,omitempty"`
 	cancelFn    context.CancelFunc `json:"-"`
+	ctx         context.Context    `json:"-"`
 	mu          sync.RWMutex       `json:"-"`
+}
+
+// CancelContext returns the cancellation context for the task, or context.Background() if unset.
+func (t *Task) CancelContext() context.Context {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if t.ctx != nil {
+		return t.ctx
+	}
+	return context.Background()
+}
+
+// SetCancelContext associates a cancellation context with the task.
+func (t *Task) SetCancelContext(ctx context.Context) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.ctx = ctx
 }
 
 // StatusResponse returns a thread-safe snapshot of the task's status for wire replies.

@@ -150,6 +150,7 @@ func (b *Bridge) ServeStream(ctx context.Context, in io.Reader, out io.Writer) e
 						agentPeerTaskCancelTool,
 						agentPeerTaskCompleteTool,
 						agentPeerTaskProgressTool,
+						agentAuthVerifyTool,
 					},
 				},
 			})
@@ -1034,6 +1035,68 @@ func (b *Bridge) ServeStream(ctx context.Context, in io.Reader, out io.Writer) e
 					Result: map[string]any{
 						"content": []map[string]any{
 							{"type": "text", "text": fmt.Sprintf("Task %s successfully marked as completed", completeArgs.TaskID)},
+						},
+					},
+				})
+			}
+
+			if callParams.Name == "agent_auth_verify" {
+				var authArgs struct {
+					TaskID string `json:"task_id"`
+					Token  string `json:"token"`
+				}
+
+				_ = json.Unmarshal(callParams.Arguments, &authArgs)
+
+				if authArgs.TaskID == "" || authArgs.Token == "" {
+					b.writeResponse(StdioResponse{
+						JSONRPC: "2.0",
+						ID:      req.ID,
+						Result: map[string]any{
+							"isError": true,
+							"content": []map[string]any{
+								{"type": "text", "text": "task_id and token are required values"},
+							},
+						},
+					})
+					break
+				}
+
+				authMgr := b.session.AuthManager()
+				if authMgr == nil {
+					b.writeResponse(StdioResponse{
+						JSONRPC: "2.0",
+						ID:      req.ID,
+						Result: map[string]any{
+							"isError": true,
+							"content": []map[string]any{
+								{"type": "text", "text": "Authorization manager not configured on session"},
+							},
+						},
+					})
+					break
+				}
+
+				if err := authMgr.Verify(authArgs.TaskID, authArgs.Token); err != nil {
+					b.writeResponse(StdioResponse{
+						JSONRPC: "2.0",
+						ID:      req.ID,
+						Result: map[string]any{
+							"isError": true,
+							"content": []map[string]any{
+								{"type": "text", "text": fmt.Sprintf("Authorization verification failed for task %s: %v", authArgs.TaskID, err)},
+							},
+						},
+					})
+					break
+				}
+
+				b.writeResponse(StdioResponse{
+					JSONRPC: "2.0",
+					ID:      req.ID,
+					Result: map[string]any{
+						"content": []map[string]any{
+							{"type": "text", "text": fmt.Sprintf("Task %s successfully authorized. State transitioned to approved.", authArgs.TaskID)},
 						},
 					},
 				})

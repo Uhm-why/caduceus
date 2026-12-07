@@ -248,7 +248,7 @@ docker compose up
 
 ## Built-in MCP Tools
 
-Caduceus exposes 12 Model Context Protocol tools to connected LLM hosts:
+Caduceus exposes 13 Model Context Protocol tools to connected LLM hosts:
 
 | Category | Tool | Description |
 | :--- | :--- | :--- |
@@ -262,6 +262,7 @@ Caduceus exposes 12 Model Context Protocol tools to connected LLM hosts:
 | | `agent_peer_task_cancel` | Signal cancellation for an active delegated task. |
 | | `agent_peer_task_complete` | Terminal state handler recording completion and results into the requester's inbox. |
 | | `agent_peer_task_progress` | Emit intermediate progress updates during long-running background tasks. |
+| **Security & Auth** | `agent_auth_verify` | Submit an out-of-band OTP token to approve a pending greylisted task challenge. |
 | **Inspection** | `agent_peer_status` | Check physical connection state, latency, and SAN identity of the configured peer. |
 | | `agent_peer_capabilities` | Inspect peer feature sets, supported protocol versions, and host system metadata. |
 

@@ -36,6 +36,8 @@ type Config struct {
 	PeerSAN string
 	// MailboxPath is the directory path for the node's Maildir spool.
 	MailboxPath string
+	// PolicyPath is the file path to the authorization policy JSON.
+	PolicyPath string
 
 	// HandshakeTimeout is the maximum duration allowed to complete capability negotiation.
 	HandshakeTimeout time.Duration
@@ -62,6 +64,7 @@ type fileConfig struct {
 	CAPath      *string `json:"ca_path"`
 	PeerSAN     *string `json:"peer_san"`
 	MailboxPath *string `json:"mailbox_path"`
+	PolicyPath  *string `json:"policy_path"`
 
 	HandshakeTimeout *Duration `json:"handshake_timeout"`
 	DialTimeout      *Duration `json:"dial_timeout"`

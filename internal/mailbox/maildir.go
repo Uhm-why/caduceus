@@ -172,8 +172,13 @@ func (md *Maildir) Drain() ([]Message, error) {
 			continue
 		}
 
+		curPath := filepath.Join(md.curDir, message)
+		if err := os.Rename(messagePath, curPath); err != nil {
+			log.Printf("error promoting message to cur: %v", err)
+			continue
+		}
+
 		messageList = append(messageList, msg)
-		os.Remove(messagePath)
 	}
 
 	return messageList, nil
